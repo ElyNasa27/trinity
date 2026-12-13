@@ -107,6 +107,8 @@ form h2{font-size:28px;margin-bottom:4px}
 .svc input{position:absolute;opacity:0;pointer-events:none}
 .svc b{font-weight:600;line-height:1.25}
 .svc small{color:var(--mute);font-size:14px}
+.svc .sd{display:flex;align-items:center;gap:5px;font-size:13px;color:#bcd3ff;margin-top:4px}
+.svc .sd svg{width:14px;height:14px;flex:none}
 .svc em{font-style:normal;font:800 20px/1.1 "Roboto Condensed",sans-serif;color:var(--cyan)}
 .svc::after{content:'';position:absolute;top:12px;right:12px;width:22px;height:22px;border:2px solid var(--line);border-radius:6px}
 .svc:has(input:checked){border-color:var(--blue);background:#0d2f66}
@@ -398,7 +400,7 @@ const curSvcs=()=>[...document.querySelectorAll('input[name=svc]:checked')].map(
 function renderSvcs(){
   if(!admin){
     const sel=new Set(curSvcs().map(s=>s.id));
-    $('svcs').innerHTML=cfg.svcs.map(s=>`<label class="svc"><input type="checkbox" name="svc" value="${esc(s.id)}"${sel.has(s.id)?' checked':''}><b>${esc(s.n)}</b><small>${esc(s.d)}</small><em>${esc(priceTxt(s))}</em></label>`).join('');
+    $('svcs').innerHTML=cfg.svcs.map(s=>`<label class="svc"><input type="checkbox" name="svc" value="${esc(s.id)}"${sel.has(s.id)?' checked':''}><b>${esc(s.n)}</b><small>${esc(s.d)}</small><span class="sd"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Duración: ${esc(durTxt(svcDur(s)))}${svcDur(s)>=24?' · en taller':''}</span><em>${esc(priceTxt(s))}</em></label>`).join('');
   }else{
     $('svcs').innerHTML=cfg.svcs.map((s,i)=>`<div class="se" data-i="${i}">
       <input type="text" data-k="n" value="${esc(s.n)}" aria-label="Nombre del servicio">
@@ -440,7 +442,7 @@ const busyList=()=>admin?items.filter(t=>t.fecha&&t.hora!=null&&openT(t)).map(t=
 const clash=(f,h,dur,list,skip)=>{const a=absH(f,h),b=a+dur;return list.find(o=>(skip==null||o.no!==skip)&&a<absH(o.f,o.h)+o.d&&absH(o.f,o.h)<b)};
 const svcDur=s=>+s.dur||baseDur();
 const selDur=()=>{const l=curSvcs();return l.length?Math.max(...l.map(svcDur)):baseDur()};
-const durTxt=d=>d>=24&&d%24===0?(d/24===1?'24 horas':d/24+' días'):d+' h';
+const durTxt=d=>d>=24&&d%24===0?(d/24===1?'24 horas':d/24+' días'):(d===1?'1 hora':d+' horas');
 function renderHours(){
   const f=$('fec').value,box=$('hours'),note=$('hnote');
   const prev=(document.querySelector('input[name=hora]:checked')||{}).value;
