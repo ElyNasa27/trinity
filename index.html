@@ -112,6 +112,8 @@ form h2{font-size:28px;margin-bottom:4px}
 .svc input{position:absolute;opacity:0;pointer-events:none}
 .svc b{font-weight:600;line-height:1.25}
 .svc small{color:var(--mute);font-size:14px}
+.svc.sk{cursor:default;animation:pulse 1.2s ease-in-out infinite}.svc.sk b,.svc.sk small,.svc.sk em{background:#1d3266;border-radius:6px;color:transparent;width:60%}.svc.sk small{width:85%}.svc.sk em{width:30%}.svc.sk::after{display:none}
+@keyframes pulse{50%{opacity:.55}}
 .svc .sd{display:flex;align-items:center;gap:5px;font-size:13px;color:#bcd3ff;margin-top:4px}
 .svc .sd svg{width:14px;height:14px;flex:none}
 .svc em{font-style:normal;font:800 20px/1.1 "Roboto Condensed",sans-serif;color:var(--cyan)}
@@ -380,15 +382,17 @@ async function call(body){
   }catch(e){return {ok:false,err:'red'}}finally{clearTimeout(t)}
 }
 const fixCfg=c=>{c=c||{};c.svcs=c.svcs||[];c.hor=Object.assign({ini:8,fin:22,dur:2,dias:[0,1,2,3,4,5,6]},c.hor||{});c.wa=c.wa||'63356653';c.intro=c.intro||'';return c};
-let cfg=fixCfg((()=>{try{return JSON.parse($('cfg').textContent)}catch(e){return{}}})());
+const cached=(()=>{try{return JSON.parse(localStorage.getItem('trinity-cfg'))}catch(e){return null}})();
+let cfg=fixCfg(cached||(()=>{try{return JSON.parse($('cfg').textContent)}catch(e){return{}}})());
 let saved=JSON.stringify(cfg);
-let ocup=[],loaded=false,admin=false,dirty=false,items=[],filter='Abiertos',pw=null;
+let ocup=[],loaded=false,ready=!!cached,failed=false,admin=false,dirty=false,items=[],filter='Abiertos',pw=null;
 
 async function loadPub(){
   const r=await call();
-  if(r&&r.ok){cfg=fixCfg(r.cfg);saved=JSON.stringify(cfg);ocup=r.ocup||[];loaded=true;
+  if(r&&r.ok){cfg=fixCfg(r.cfg);saved=JSON.stringify(cfg);ocup=r.ocup||[];loaded=true;ready=true;failed=false;
+    try{localStorage.setItem('trinity-cfg',JSON.stringify(cfg))}catch(e){}
     if(!admin){paintTexts();renderSvcs()}renderHours();fillMSvc();fillMHor();return true}
-  loaded=false;renderHours();return false;
+  loaded=false;failed=!ready;if(!admin)renderSvcs();renderHours();return false;
 }
 
 /* ---------- textos ---------- */
@@ -403,6 +407,10 @@ function paintTexts(){
 const priceTxt=s=>s.v?col(s.v):'Consultar';
 const curSvcs=()=>[...document.querySelectorAll('input[name=svc]:checked')].map(r=>cfg.svcs.find(s=>s.id===r.value)).filter(Boolean);
 function renderSvcs(){
+  if(!admin&&!ready){
+    $('svcs').innerHTML=failed?'<div class="svc" style="cursor:default"><b>No se pudieron cargar los servicios</b><small>Revise su conexión a internet.</small><button type="button" class="btn" id="retry" style="margin-top:8px">Reintentar</button></div>':[1,2,3].map(()=>'<div class="svc sk" aria-hidden="true"><b>&nbsp;</b><small>&nbsp;</small><em>&nbsp;</em></div>').join('')+'<p class="hnote" style="grid-column:1/-1;margin:0">Cargando servicios…</p>';
+    return;
+  }
   if(!admin){
     const sel=new Set(curSvcs().map(s=>s.id));
     $('svcs').innerHTML=cfg.svcs.map(s=>`<label class="svc"><input type="checkbox" name="svc" value="${esc(s.id)}"${sel.has(s.id)?' checked':''}><b>${esc(s.n)}</b><small>${esc(s.d)}</small><span class="sd"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Duración: ${esc(durTxt(svcDur(s)))}${svcDur(s)>=24?' · en taller':''}</span><em>${esc(priceTxt(s))}</em></label>`).join('');
@@ -430,6 +438,7 @@ $('svcs').addEventListener('input',e=>{
   markDirty();
 });
 $('svcs').addEventListener('click',e=>{
+  if(e.target.id==='retry'){failed=false;renderSvcs();loadPub();return}
   if(!admin)return;
   if(e.target.id==='addsvc'){cfg.svcs.push({id:'s'+Date.now().toString(36),n:'Nuevo servicio',d:'',v:0,req:true});renderSvcs();markDirty();const l=$('svcs').querySelectorAll('.se');l[l.length-1].querySelector('input').focus();return}
   const b=e.target.closest('[data-act=rm]');if(!b)return;
