@@ -404,13 +404,14 @@ function renderSvcs(){
       <input type="text" data-k="n" value="${esc(s.n)}" aria-label="Nombre del servicio">
       <textarea data-k="d" aria-label="Descripción">${esc(s.d)}</textarea>
       <div class="r"><label>₡<input type="number" data-k="v" min="0" step="500" value="${+s.v||0}" aria-label="Precio"></label>
+      <label>Dura<input type="number" data-k="dur" min="0" max="72" step="1" value="${+s.dur||0}" aria-label="Duración en horas" style="width:70px">h</label>
       <label><input type="checkbox" data-k="req"${s.req?' checked':''}>Pedir detalle</label>
       <button type="button" class="x" data-act="rm">Quitar</button></div>
-      <span style="font-size:12px;color:var(--mute)">Precio 0 = “Consultar”</span></div>`).join('')+'<button type="button" class="addsvc" id="addsvc">+ Agregar servicio</button>';
+      <span style="font-size:12px;color:var(--mute)">Precio 0 = “Consultar”. Duración 0 = la normal (${cfg.hor.dur} h). Ponga 24 para servicios en taller.</span></div>`).join('')+'<button type="button" class="addsvc" id="addsvc">+ Agregar servicio</button>';
   }
 }
 $('svcs').addEventListener('change',e=>{
-  if(!admin){$('dreq').textContent=curSvcs().some(s=>s.req)?'*':'(opcional)';return}
+  if(!admin){$('dreq').textContent=curSvcs().some(s=>s.req)?'*':'(opcional)';renderHours();return}
   const box=e.target.closest('.se');if(!box)return;
   if(e.target.dataset.k==='req'){cfg.svcs[+box.dataset.i].req=e.target.checked;markDirty()}
 });
@@ -418,6 +419,7 @@ $('svcs').addEventListener('input',e=>{
   if(!admin)return;const box=e.target.closest('.se');if(!box)return;const s=cfg.svcs[+box.dataset.i],k=e.target.dataset.k;
   if(k==='n'||k==='d')s[k]=e.target.value;
   if(k==='v')s.v=Math.max(0,Math.round(+e.target.value||0));
+  if(k==='dur')s.dur=Math.min(72,Math.max(0,Math.round(+e.target.value||0)));
   markDirty();
 });
 $('svcs').addEventListener('click',e=>{
@@ -432,8 +434,13 @@ $('svcs').addEventListener('click',e=>{
 const DIAS=[[1,'L'],[2,'K'],[3,'M'],[4,'J'],[5,'V'],[6,'S'],[0,'D']];
 const hourList=()=>{const r=[];for(let h=cfg.hor.ini;h<=cfg.hor.fin;h++)r.push(h);return r};
 const openT=t=>t.estado==='Nuevo'||t.estado==='En proceso';
-const busyList=()=>admin?items.filter(t=>t.fecha&&t.hora!=null&&openT(t)).map(t=>({f:t.fecha,h:+t.hora,no:t.no})):ocup;
-const clash=(f,h,list,skip)=>list.find(o=>o.f===f&&Math.abs(o.h-h)<(+cfg.hor.dur||2)&&(skip==null||o.no!==skip));
+const baseDur=()=>+cfg.hor.dur||2;
+const absH=(f,h)=>{const[y,m,d]=f.split('-').map(Number);return Date.UTC(y,m-1,d)/36e5+(+h)};
+const busyList=()=>admin?items.filter(t=>t.fecha&&t.hora!=null&&openT(t)).map(t=>({f:t.fecha,h:+t.hora,d:+t.dur||baseDur(),no:t.no})):ocup.map(o=>({f:o.f,h:+o.h,d:+o.d||baseDur()}));
+const clash=(f,h,dur,list,skip)=>{const a=absH(f,h),b=a+dur;return list.find(o=>(skip==null||o.no!==skip)&&a<absH(o.f,o.h)+o.d&&absH(o.f,o.h)<b)};
+const svcDur=s=>+s.dur||baseDur();
+const selDur=()=>{const l=curSvcs();return l.length?Math.max(...l.map(svcDur)):baseDur()};
+const durTxt=d=>d>=24&&d%24===0?(d/24===1?'24 horas':d/24+' días'):d+' h';
 function renderHours(){
   const f=$('fec').value,box=$('hours'),note=$('hnote');
   const prev=(document.querySelector('input[name=hora]:checked')||{}).value;
@@ -441,12 +448,12 @@ function renderHours(){
   if(!loaded&&!admin){box.innerHTML='';note.textContent='Cargando horarios…';return}
   const[y,m,d]=f.split('-').map(Number);const day=new Date(y,m-1,d).getDay();
   if(!cfg.hor.dias.includes(day)){box.innerHTML='';note.textContent='Ese día no hay atención. Elija otra fecha.';return}
-  const now=new Date(),isToday=f===today(),busy=busyList();let free=0;
+  const now=new Date(),isToday=f===today(),busy=busyList(),dur=admin?baseDur():selDur();let free=0;
   box.innerHTML=hourList().map(h=>{
-    const past=isToday&&h<=now.getHours();const c=!past&&clash(f,h,busy);const dis=past||!!c;if(!dis)free++;
+    const past=isToday&&h<=now.getHours();const c=!past&&clash(f,h,dur,busy);const dis=past||!!c;if(!dis)free++;
     return `<label><input type="radio" name="hora" value="${h}"${dis?' disabled':''}${!dis&&String(h)===prev?' checked':''}><span>${fmtH(h)}${c?'<i>Ocupado</i>':past?'<i>Ya pasó</i>':''}</span></label>`;
   }).join('');
-  note.textContent=free?'Cada cita dura aproximadamente '+cfg.hor.dur+' h. Las horas tachadas no están disponibles.':'No quedan horas libres ese día. Elija otra fecha.';
+  note.textContent=free?(dur>=24?'Este servicio es en taller: el equipo queda '+durTxt(dur)+' con nosotros. ':'Cada cita dura aproximadamente '+durTxt(dur)+'. ')+'Las horas tachadas no están disponibles.':'No quedan horas libres ese día para este servicio. Elija otra fecha.';
 }
 const maxD=()=>{const d=new Date();d.setDate(d.getDate()+60);return ymd(d)};
 $('fec').min=today();$('fec').max=maxD();
@@ -479,7 +486,7 @@ $('f').addEventListener('submit',async e=>{
   else if(!f)err='Elija la fecha de su cita.';
   else if(!loaded)err='Todavía se están cargando los horarios. Intente en unos segundos.';
   else if(!hr)err='Elija la hora de su cita.';
-  else if(clash(f,+hr.value,ocup))err='Ya hay un tiquete a esa hora. Elija otra hora.';
+  else if(clash(f,+hr.value,selDur(),busyList()))err='Ya hay un tiquete a esa hora. Elija otra hora.';
   $('err').textContent=err;if(err)return;
   const h=+hr.value,pri=document.querySelector('input[name=pri]:checked').value;
   const btn=$('f').querySelector('.go');sending=true;btn.textContent='Reservando…';btn.disabled=true;
@@ -495,13 +502,16 @@ $('f').addEventListener('submit',async e=>{
   const no=r.no,sum=sel.reduce((a,s)=>a+(+s.v||0),0),cons=sel.some(s=>!s.v);
   const rows=[[sel.length>1?'Servicios':'Servicio',sel.map(s=>s.n+' ('+priceTxt(s)+')').join(' + ')]];
   if(sel.length>1&&sum)rows.push(['Total',col(sum)+(cons?' + lo que se consulte':'')]);
-  rows.push(['Cita',fmtD(f)+' · '+fmtH(h)],['Nombre',nom],['Teléfono',tel],['Equipo',$('eq').value+' · '+$('so').value],['Prioridad',pri]);
+  const dur=selDur();
+  rows.push(['Cita',fmtD(f)+' · '+fmtH(h)]);
+  if(dur!==baseDur())rows.push(['Duración',durTxt(dur)+(dur>=24?' (equipo en taller)':'')]);
+  rows.push(['Nombre',nom],['Teléfono',tel],['Equipo',$('eq').value+' · '+$('so').value],['Prioridad',pri]);
   if(desc)rows.push(['Detalle',desc]);
   msg='Hola Trinity, reservé un tiquete de soporte.\n\n*Tiquete '+no+'*\n'+rows.map(x=>x[0]+': '+x[1]).join('\n');
   $('tkno').textContent=no;
   $('tkdl').innerHTML=rows.map(x=>`<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('');
   $('walink').href='https://wa.me/506'+String(cfg.wa).replace(/\D/g,'')+'?text='+encodeURIComponent(msg);
-  ocup.push({f,h});
+  ocup.push({f,h,d:dur});
   $('f').style.display='none';$('tk').classList.add('on');$('tk').scrollIntoView({behavior:'smooth',block:'start'});
 });
 $('copy').addEventListener('click',async()=>{
@@ -570,9 +580,10 @@ $('add').addEventListener('click',async()=>{
   if(!nom){say('Escriba el nombre del cliente.');return}
   const hv=$('mHor').value,f=$('mFec').value;
   if(hv!==''&&!f){say('Elija también la fecha.');return}
-  if(f&&hv!==''){const c=clash(f,+hv,busyList());if(c){say('Ya hay un tiquete a esa hora ('+c.no+'). Elija otra hora.');return}}
+  const md=s?svcDur(s):baseDur();
+  if(f&&hv!==''){const c=clash(f,+hv,md,busyList());if(c){say('Ya hay un tiquete a esa hora ('+c.no+'). Elija otra hora.');return}}
   $('add').disabled=true;say('Guardando…');
-  const r=await call({a:'agregar',pw,t:{nombre:nom,tel:$('mTel').value.trim(),servicio:s?s.n:'Otro servicio',monto:Math.max(0,+$('mMon').value||0),fecha:f,hora:hv===''?null:+hv,detalle:$('mDet').value.trim()}});
+  const r=await call({a:'agregar',pw,t:{nombre:nom,tel:$('mTel').value.trim(),servicio:s?s.n:'Otro servicio',monto:Math.max(0,+$('mMon').value||0),fecha:f,hora:hv===''?null:+hv,dur:md,detalle:$('mDet').value.trim()}});
   $('add').disabled=false;
   if(r.ok){say('Tiquete '+r.no+' agregado.');['mNom','mTel','mDet','mFec'].forEach(i=>$(i).value='');$('mHor').value='';$('mMon').value=0;filter='Abiertos';loadList()}
   else if(!authFail(r))say(r.err==='ocupado'?'Ya hay un tiquete a esa hora ('+(r.con||'')+').':'No se pudo guardar. Intente de nuevo.');
@@ -596,7 +607,7 @@ function render(){
   const list=items.filter(t=>filter==='Todos'||(filter==='Abiertos'?openT(t):!openT(t))).sort((a,b)=>filter==='Abiertos'?key(a).localeCompare(key(b)):(b.creado||0)-(a.creado||0));
   $('tks').innerHTML=list.length?list.map(t=>{
     const ph=String(t.tel||'').replace(/\D/g,'');const wa=ph.length===8?'506'+ph:ph;
-    const cita=t.fecha?fmtDs(t.fecha)+(t.hora!=null?', '+fmtH(+t.hora):''):'';
+    const cita=t.fecha?fmtDs(t.fecha)+(t.hora!=null?', '+fmtH(+t.hora):'')+(+t.dur&&+t.dur!==baseDur()?' · '+durTxt(+t.dur):''):'';
     return `<div class="tki" data-no="${esc(t.no)}" data-e="${esc(t.estado)}">
       <div class="top"><b>${esc(t.no)}</b><span>${t.prioridad==='Urgente'?'<strong style="color:var(--red)">Urgente</strong>':''}</span></div>
       ${cita?`<span class="cita">${esc(cita)}</span>`:''}
