@@ -158,6 +158,10 @@ textarea{min-height:110px;resize:vertical}
 .days input{position:absolute;opacity:0}
 .days span{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;border:2px solid var(--line);background:var(--card2);font-weight:600;cursor:pointer}
 .days input:checked+span{background:var(--blue);border-color:var(--blue);color:#fff}
+.cond{display:flex;gap:12px;align-items:flex-start;margin-top:18px;padding:14px 16px;border:1px solid #6b5a1e;background:#ffc83d12;border-radius:14px}
+.cond svg{width:22px;height:22px;flex:none;color:var(--amb);margin-top:2px}
+.cond p{margin:0;font-size:14px;line-height:1.5;color:#d9dfee}
+.cond b{color:var(--amb)}
 .err{color:var(--red);font-size:14px;min-height:20px;margin:10px 0 0}
 .go{display:block;width:100%;margin-top:8px;border:0;border-radius:14px;padding:16px;background:var(--blue);color:#fff;font:800 22px/1 "Roboto Condensed",sans-serif;letter-spacing:.02em;cursor:pointer}
 .go:hover{filter:brightness(1.1)}
@@ -206,6 +210,10 @@ textarea{min-height:110px;resize:vertical}
         <p class="hnote" id="hnote"></p>
       </div>
     </div>
+  </div>
+  <div class="cond" role="note">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5v6M12 16.5v.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    <p><b>Importante:</b> no incluye licencias, programas de terceros ni la reparación de fallas de hardware que se detecten. El cliente es responsable de respaldar la información que no se incluya en el respaldo.</p>
   </div>
   <p class="err" id="err" role="alert"></p>
   <button class="go" type="submit">Crear tiquete</button>
