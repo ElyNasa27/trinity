@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trinity – Mesa de ayuda</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 112'%3E%3Cpath d='M60 6 L76 34 L44 90 L12 90 Z' fill='%234fd8ff'/%3E%3Cpath d='M60 6 L108 90 L76 90 L44 34 Z' fill='%231f8bff'/%3E%3Cpath d='M12 90 L28 62 L92 62 L108 90 Z' fill='%232b5cff'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#050a18">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trinity">
 <meta name="description" content="Abra su tiquete, elija la hora y le atiendo por WhatsApp, sin salir de su casa. Soporte, Office, optimización y antivirus.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://elynasa27.github.io/trinity/">
@@ -645,6 +650,9 @@ $('tks').addEventListener('click',async e=>{
   const r=await call({a:'borrar',pw,no});
   if(!r.ok&&!authFail(r))say2('No se pudo borrar '+no+'. Toque Actualizar.');
 });
+
+/* app instalable */
+if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
 
 /* inicio */
 paintTexts();renderSvcs();renderHours();fillMSvc();fillMHor();
